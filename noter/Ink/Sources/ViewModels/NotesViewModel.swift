@@ -5,6 +5,13 @@ import Speech
 import AVFoundation
 
 class NotesViewModel: ObservableObject {
+    enum SaveState {
+        case idle
+        case pending
+        case saving
+        case saved
+    }
+
     @Published var notes: [Note] = []
     @Published var folders: [Folder] = []
     @Published var currentNote: Note?
@@ -16,6 +23,7 @@ class NotesViewModel: ObservableObject {
     @Published var isSidebarVisible: Bool = true
     @Published var isSettingsVisible: Bool = false
     @Published var isSaving: Bool = false
+    @Published var saveState: SaveState = .idle
     @Published var fontSize: CGFloat = 18
     @Published var fontFamily: String = "Poppins"
     
@@ -143,7 +151,7 @@ class NotesViewModel: ObservableObject {
             notes[index] = note
         }
         
-        isSaving = false
+        saveState = .pending
         scheduleSave()
     }
     
@@ -158,6 +166,7 @@ class NotesViewModel: ObservableObject {
             notes[index] = note
         }
         
+        saveState = .pending
         scheduleSave()
     }
     
@@ -173,19 +182,22 @@ class NotesViewModel: ObservableObject {
     
     private func performSave() {
         guard let note = currentNote, !note.isEmpty else { return }
-        
+
         isSaving = true
+        saveState = .saving
         DatabaseService.shared.saveNote(note)
-        
+
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             self?.isSaving = false
+            self?.saveState = .saved
         }
     }
-    
+
     private func saveCurrentNoteIfNeeded() {
         saveTask?.cancel()
         if let note = currentNote, !note.isEmpty {
             DatabaseService.shared.saveNote(note)
+            saveState = .saved
         }
     }
     
